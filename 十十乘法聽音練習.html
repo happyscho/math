@@ -1,433 +1,830 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>十十乘法個人練習小助手</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            yellow: '#FFD166',
-                            green: '#06D6A0',
-                            blue: '#118AB2',
-                            pink: '#EF476F',
-                            purple: '#8338EC'
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['"Noto Sans TC"', '"Fredoka"', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        body {
-            background-color: #F0F4F8;
-            background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
-            background-size: 24px 24px;
-        }
-        /* 3D 卡片翻轉效果 */
-        .perspective-1000 {
-            perspective: 1000px;
-        }
-        .transform-style-3d {
-            transform-style: preserve-3d;
-            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .backface-hidden {
-            backface-visibility: hidden;
-            -webkit-backface-visibility: hidden;
-        }
-        .rotate-y-180 {
-            transform: rotateY(180deg);
-        }
-        
-        /* 倒數圓环動畫 */
-        .timer-circle {
-            transition: stroke-dashoffset 1s linear;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>十十乘法表心算卡</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入可愛圓潤的繁體中文字體 (Noto Sans TC / Fredoka) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
 
-        @keyframes bounce-gentle {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-5px); }
-        }
-        .animate-bounce-gentle {
-            animation: bounce-gentle 2s infinite ease-in-out;
-        }
-    </style>
+  <style>
+    /* 全局字體與單頁無捲軸設定 */
+    :root {
+      --bg-warm: #FFF8EC;
+      --bg-dot: #F3E5CE;
+    }
+
+    html, body {
+      height: 100dvh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden; /* 嚴格防止垂直與水平捲軸 */
+      font-family: 'Fredoka', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-warm);
+      background-image: radial-gradient(var(--bg-dot) 2px, transparent 2px);
+      background-size: 28px 28px;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 3D 翻牌容器與透視 */
+    .card-scene {
+      perspective: 1400px;
+      width: 100%;
+      height: 100%;
+      max-width: 680px;
+      max-height: 440px;
+    }
+
+    .card-object {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.34, 1.4, 0.5, 1);
+      cursor: pointer;
+    }
+
+    .card-object.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 18px 36px -10px rgba(180, 120, 40, 0.18),
+        0 8px 0 0 rgba(0, 0, 0, 0.08);
+    }
+
+    /* 正面（題目面）樣式 */
+    .card-front {
+      background: linear-gradient(145deg, #FFFFFF 0%, #FFFDF9 100%);
+      border: 6px solid #FF9F43;
+      box-shadow:
+        0 20px 35px -10px rgba(255, 159, 67, 0.25),
+        0 10px 0 0 #E67E22;
+    }
+
+    /* 背面（答案面）樣式 */
+    .card-back {
+      background: linear-gradient(145deg, #E8FFF3 0%, #D4FBE5 100%);
+      border: 6px solid #20BF6B;
+      transform: rotateY(180deg);
+      box-shadow:
+        0 20px 35px -10px rgba(32, 191, 107, 0.28),
+        0 10px 0 0 #168E4E;
+    }
+
+    /* 立體按鈕按壓效果 */
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(4px);
+    }
+    .btn-3d:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 倒數數字彈跳動畫 */
+    @keyframes popTick {
+      0% { transform: scale(1.35); opacity: 0.6; }
+      50% { transform: scale(0.95); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-tick {
+      animation: popTick 0.35s ease-out;
+    }
+
+    /* 答案顯示微彈跳 */
+    @keyframes answerGlow {
+      0% { transform: scale(0.9); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .animate-answer {
+      animation: answerGlow 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* 響應式算式字體大小，確保投影機與手機都清楚 */
+    .math-text {
+      font-size: clamp(3.4rem, 11vw, 7.2rem);
+      line-height: 1.05;
+      letter-spacing: 0.02em;
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col font-sans text-slate-800 antialiased selection:bg-brand-yellow selection:text-slate-900">
+<body class="flex flex-col h-[100dvh] w-full overflow-hidden text-slate-800 px-3 py-2 sm:px-6 sm:py-4">
 
-    <!-- 頁首標題與語速切換 -->
-    <header class="bg-white/90 backdrop-blur-md border-b-4 border-brand-yellow sticky top-0 z-20 shadow-sm">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-brand-yellow flex items-center justify-center text-2xl shadow-sm animate-bounce-gentle">
-                    ✏️
-                </div>
-                <div>
-                    <h1 class="text-xl md:text-2xl font-black text-slate-800 tracking-wide flex items-center gap-2">
-                        十十乘法 <span class="bg-brand-pink text-white text-xs px-2.5 py-0.5 rounded-full font-bold">1x1 ~ 10x10</span>
-                    </h1>
-                    <p class="text-xs text-slate-500 font-bold hidden sm:block">聽音思考．自主快樂學習</p>
-                </div>
+  <!-- 頂部標題與狀態列 -->
+  <header class="flex items-center justify-between w-full max-w-5xl mx-auto shrink-0 gap-2 py-1">
+    <!-- 左側標題 -->
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-md shrink-0 text-xl sm:text-2xl font-black">
+        ×
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-lg sm:text-2xl md:text-3xl font-black text-orange-600 tracking-wide truncate leading-tight">
+          十十乘法心算卡
+        </h1>
+        <p class="text-[11px] sm:text-xs font-bold text-amber-700/80 hidden sm:block">
+          看題想 3 秒，自動翻牌對答案！
+        </p>
+      </div>
+    </div>
+
+    <!-- 右側資訊與語音開關 -->
+    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+      <!-- 已練習題數 -->
+      <div class="bg-white/90 border-2 border-amber-300 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-1.5 shadow-sm">
+        <span class="text-xs sm:text-sm font-bold text-amber-700">已練習</span>
+        <span id="counter-value" class="text-lg sm:text-2xl font-black text-orange-600 tabular-nums leading-none">0</span>
+        <span class="text-xs sm:text-sm font-bold text-amber-700">題</span>
+      </div>
+
+      <!-- 語音/音效開關 -->
+      <button
+        id="btn-sound"
+        type="button"
+        title="切換語音朗讀與音效"
+        class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-bold rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 border-b-4 border-sky-700 flex items-center gap-1.5 text-sm sm:text-base shadow-sm"
+      >
+        <span id="sound-icon" class="text-lg leading-none">🔊</span>
+        <span id="sound-label" class="hidden sm:inline">語音開</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 狀態提示條 -->
+  <div class="flex justify-center items-center w-full max-w-5xl mx-auto shrink-0 mt-1 mb-1">
+    <div
+      id="status-pill"
+      class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-800 font-bold text-xs sm:text-sm shadow-sm transition-colors duration-300"
+    >
+      <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+      <span id="status-text">按下「開始練習」抽第一張卡</span>
+    </div>
+  </div>
+
+  <!-- 中央 3D 心算翻牌區（自動填滿剩餘高度） -->
+  <main class="flex-1 flex items-center justify-center w-full min-h-0 py-2 px-1 sm:px-4">
+    <div class="card-scene">
+      <div id="flashcard" class="card-object" role="button" aria-label="心算卡片，點擊可手動翻面">
+        <!-- 正面：題目面 -->
+        <div class="card-face card-front p-5 sm:p-8 justify-between">
+          <!-- 頂部標籤與倒數數字 -->
+          <div class="w-full flex items-center justify-between">
+            <span class="px-3 py-1 rounded-full bg-orange-100 text-orange-700 font-bold text-xs sm:text-base border border-orange-200">
+              🤔 心算題目
+            </span>
+            <div
+              id="countdown-badge"
+              class="flex items-center justify-center w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-orange-500 text-white font-black text-2xl sm:text-3xl shadow-md transition-colors duration-200"
+            >
+              3
             </div>
-            
-            <!-- 語音速度選擇 -->
-            <div class="flex items-center gap-2">
-                <label for="header-speed-select" class="text-xs sm:text-sm font-bold text-slate-600">🗣️ 語速：</label>
-                <select id="header-speed-select" class="bg-slate-100 hover:bg-slate-200 border-2 border-slate-200 text-slate-700 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl transition focus:outline-none focus:border-brand-purple cursor-pointer">
-                    <option value="0.5">超慢 (0.5x)</option>
-                    <option value="0.7" selected>慢速 (0.7x)</option>
-                    <option value="1.0">標準 (1.0x)</option>
-                </select>
+          </div>
+
+          <!-- 算式主體 -->
+          <div class="flex-1 flex items-center justify-center w-full my-2">
+            <div id="question-text" class="math-text font-black text-slate-800 text-center tracking-wider">
+              準備好囉！
             </div>
-        </div>
-    </header>
+          </div>
 
-    <!-- 主介面 -->
-    <main class="flex-1 max-w-4xl w-full mx-auto p-4 md:p-6 flex flex-col items-center justify-center gap-6">
-
-        <!-- 統計數據 -->
-        <div class="w-full bg-white rounded-2xl p-4 shadow-md border-2 border-slate-100 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="bg-slate-100 px-4 py-2 rounded-xl border border-slate-200 flex items-center gap-2">
-                    <i class="fa-solid fa-list-check text-brand-blue text-lg"></i>
-                    <span class="text-sm text-slate-500 font-bold">已練習：</span>
-                    <span id="question-count" class="text-2xl font-black text-brand-blue">0</span>
-                    <span class="text-sm text-slate-400 font-bold">題</span>
-                </div>
+          <!-- 底部 3 秒倒數進度條與提示 -->
+          <div class="w-full space-y-2">
+            <div class="w-full h-4 sm:h-5 bg-amber-100 rounded-full overflow-hidden border-2 border-amber-200 p-0.5">
+              <div
+                id="progress-bar"
+                class="h-full w-full rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-orange-500 transition-[width] duration-75 ease-linear"
+              ></div>
             </div>
-
-            <button id="reset-stats-btn" class="text-xs font-bold text-slate-400 hover:text-slate-600 underline">
-                重置計數
-            </button>
-        </div>
-
-        <!-- 3D 翻轉展示卡片 -->
-        <div class="w-full max-w-lg aspect-[4/3] sm:aspect-[16/10] perspective-1000 relative">
-            <div id="flashcard" class="w-full h-full transform-style-3d relative rounded-3xl shadow-xl border-4 border-white bg-white">
-                
-                <!-- 卡片正面：題目與倒數 -->
-                <div class="absolute inset-0 backface-hidden rounded-3xl bg-gradient-to-br from-amber-50 to-orange-50 p-6 flex flex-col items-center justify-between border-4 border-amber-200">
-                    
-                    <div class="w-full flex justify-between items-center">
-                        <span class="text-xs md:text-sm font-bold bg-amber-200/70 text-amber-900 px-3 py-1 rounded-full flex items-center gap-1.5">
-                            <i class="fa-solid fa-brain text-amber-700"></i> 思考中...
-                        </span>
-                        <button id="replay-audio-btn" title="重新朗讀題目" class="w-10 h-10 rounded-full bg-white hover:bg-amber-100 text-amber-600 shadow flex items-center justify-center transition active:scale-95">
-                            <i class="fa-solid fa-volume-high text-lg"></i>
-                        </button>
-                    </div>
-
-                    <!-- 題目大字體 -->
-                    <div class="my-auto text-center">
-                        <div id="question-text" class="text-5xl sm:text-7xl font-black text-slate-800 tracking-wider">
-                            點擊開始
-                        </div>
-                    </div>
-
-                    <!-- 5秒倒數圓環 -->
-                    <div id="timer-container" class="relative w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center opacity-30 transition-opacity">
-                        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                            <circle cx="50" cy="50" r="42" stroke="currentColor" stroke-width="8" class="text-amber-200" fill="transparent" />
-                            <circle id="timer-svg-circle" cx="50" cy="50" r="42" stroke="currentColor" stroke-width="8" class="text-brand-pink timer-circle" fill="transparent" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="0" />
-                        </svg>
-                        <span id="timer-countdown" class="absolute text-2xl sm:text-3xl font-black text-brand-pink">5</span>
-                    </div>
-
-                </div>
-
-                <!-- 卡片背面：答案 -->
-                <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 p-6 flex flex-col items-center justify-between border-4 border-emerald-200">
-                    
-                    <div class="w-full flex justify-between items-center">
-                        <span class="text-xs md:text-sm font-bold bg-emerald-200/70 text-emerald-900 px-3 py-1 rounded-full flex items-center gap-1">
-                            <i class="fa-solid fa-star text-amber-400"></i> 答案揭曉
-                        </span>
-                        <button id="replay-answer-audio-btn" title="重新朗讀答案" class="w-10 h-10 rounded-full bg-white hover:bg-emerald-100 text-emerald-600 shadow flex items-center justify-center transition active:scale-95">
-                            <i class="fa-solid fa-volume-high text-lg"></i>
-                        </button>
-                    </div>
-
-                    <div class="my-auto text-center">
-                        <div id="answer-equation" class="text-2xl sm:text-4xl font-bold text-slate-500 mb-2">
-                            -
-                        </div>
-                        <div id="answer-text" class="text-6xl sm:text-8xl font-black text-brand-green tracking-tight">
-                            -
-                        </div>
-                    </div>
-
-                    <div class="text-xs sm:text-sm font-bold text-teal-700 bg-teal-100/70 px-4 py-1.5 rounded-full">
-                        <span>🎉 3 秒後自動進入下一題...</span>
-                    </div>
-
-                </div>
-
+            <div class="flex justify-between items-center text-[11px] sm:text-xs font-bold text-amber-700/80 px-1">
+              <span id="front-hint">點擊卡片可立即看答案</span>
+              <span>思考 3 秒鐘</span>
             </div>
+          </div>
         </div>
 
-        <!-- 按鈕控制列 -->
-        <div class="w-full max-w-lg flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-            
-            <button id="start-pause-btn" class="w-full sm:flex-1 py-4 px-6 rounded-2xl bg-brand-green hover:bg-emerald-500 active:scale-95 text-white font-black text-xl shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-3">
-                <i class="fa-solid fa-play text-2xl"></i>
-                <span>開始練習</span>
-            </button>
+        <!-- 背面：答案面 -->
+        <div class="card-face card-back p-5 sm:p-8 justify-between">
+          <!-- 頂部標籤 -->
+          <div class="w-full flex items-center justify-between">
+            <span class="px-3 py-1 rounded-full bg-emerald-200/80 text-emerald-900 font-bold text-xs sm:text-base border border-emerald-300">
+              🎉 正確答案
+            </span>
+            <span id="next-hint-badge" class="px-3 py-1 rounded-full bg-white/80 text-emerald-700 font-bold text-xs sm:text-sm border border-emerald-200">
+              對照答案中...
+            </span>
+          </div>
 
-            <button id="next-btn" disabled class="w-full sm:w-auto py-4 px-8 rounded-2xl bg-brand-blue hover:bg-sky-600 active:scale-95 text-white font-black text-xl shadow-lg shadow-sky-200 transition-all flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
-                <span>下一題</span>
-                <i class="fa-solid fa-arrow-right"></i>
-            </button>
+          <!-- 完整算式與答案 -->
+          <div class="flex-1 flex flex-col items-center justify-center w-full my-2 gap-1">
+            <div id="answer-equation" class="math-text font-black text-emerald-900 text-center animate-answer">
+              <!-- 翻牌時動態填入，確保提前不會曝光 -->
+            </div>
+          </div>
 
-            <button id="stop-btn" disabled class="w-full sm:w-auto py-4 px-5 rounded-2xl bg-rose-100 hover:bg-rose-200 active:scale-95 text-rose-600 font-bold text-lg border border-rose-200 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
-                <i class="fa-solid fa-square"></i>
-                <span class="sm:hidden">停止</span>
-            </button>
-
+          <!-- 底部鼓勵與操作提示 -->
+          <div class="w-full flex justify-between items-center text-[11px] sm:text-xs font-bold text-emerald-800/80 px-1">
+            <span>答對了嗎？你很棒！</span>
+            <span>點擊卡片可提前換下一題</span>
+          </div>
         </div>
+      </div>
+    </div>
+  </main>
 
-    </main>
+  <!-- 底部操作控制列 -->
+  <footer class="w-full max-w-4xl mx-auto shrink-0 pt-1 pb-2 flex flex-col items-center gap-2">
+    <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 w-full">
+      <!-- 開始 / 暫停 / 繼續 按鈕 -->
+      <button
+        id="btn-toggle"
+        type="button"
+        class="btn-3d flex-1 min-w-[140px] max-w-[230px] bg-gradient-to-b from-orange-400 to-orange-500 hover:from-orange-300 hover:to-orange-400 text-white font-black text-lg sm:text-2xl py-3 sm:py-3.5 px-6 rounded-2xl border-b-4 border-orange-700 shadow-md flex items-center justify-center gap-2"
+      >
+        <span id="toggle-icon">▶</span>
+        <span id="toggle-label">開始練習</span>
+      </button>
 
-    <footer class="mt-auto py-4 text-center text-slate-400 text-xs font-bold">
-        專為國小學生設計 ｜ 語音朗讀只唸數字，留出思考空間
-    </footer>
+      <!-- 下一題按鈕 -->
+      <button
+        id="btn-next"
+        type="button"
+        class="btn-3d flex-1 min-w-[120px] max-w-[190px] bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-300 hover:to-emerald-400 text-white font-black text-lg sm:text-2xl py-3 sm:py-3.5 px-5 rounded-2xl border-b-4 border-emerald-700 shadow-md flex items-center justify-center gap-2"
+      >
+        <span>下一題</span>
+        <span>⏭</span>
+      </button>
 
-    <!-- 邏輯程式碼 -->
-    <script>
-        class MultiplicationApp {
-            constructor() {
-                this.state = {
-                    num1: 0,
-                    num2: 0,
-                    answer: 0,
-                    isRunning: false,
-                    isPaused: false,
-                    isFlipped: false,
-                    timerSeconds: 5,
-                    totalPracticed: 0,
-                    timerId: null,
-                    autoNextTimeoutId: null
-                };
+      <!-- 重聽語音按鈕 -->
+      <button
+        id="btn-replay"
+        type="button"
+        title="重聽目前卡片的語音"
+        class="btn-3d bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-sm sm:text-base py-3 sm:py-3.5 px-4 rounded-2xl border-2 border-sky-300 border-b-4 shadow-sm flex items-center justify-center gap-1.5"
+      >
+        <span>🔁</span>
+        <span class="hidden sm:inline">重聽</span>
+      </button>
 
-                this.speechRate = 0.7;
-                this.synth = window.speechSynthesis;
+      <!-- 重新開始按鈕 -->
+      <button
+        id="btn-reset"
+        type="button"
+        title="歸零題數並重新開始"
+        class="btn-3d bg-white hover:bg-amber-50 text-amber-800 font-bold text-sm sm:text-base py-3 sm:py-3.5 px-4 rounded-2xl border-2 border-amber-300 border-b-4 shadow-sm flex items-center justify-center gap-1.5"
+      >
+        <span>↺</span>
+        <span class="hidden sm:inline">重來</span>
+      </button>
+    </div>
 
-                this.dom = {
-                    flashcard: document.getElementById('flashcard'),
-                    questionText: document.getElementById('question-text'),
-                    answerEquation: document.getElementById('answer-equation'),
-                    answerText: document.getElementById('answer-text'),
-                    timerContainer: document.getElementById('timer-container'),
-                    timerSvgCircle: document.getElementById('timer-svg-circle'),
-                    timerCountdown: document.getElementById('timer-countdown'),
-                    questionCount: document.getElementById('question-count'),
-                    startPauseBtn: document.getElementById('start-pause-btn'),
-                    nextBtn: document.getElementById('next-btn'),
-                    stopBtn: document.getElementById('stop-btn'),
-                    replayAudioBtn: document.getElementById('replay-audio-btn'),
-                    replayAnswerAudioBtn: document.getElementById('replay-answer-audio-btn'),
-                    headerSpeedSelect: document.getElementById('header-speed-select'),
-                    resetStatsBtn: document.getElementById('reset-stats-btn')
-                };
+    <!-- 鍵盤快捷提示（桌機/投影機老師操作友善） -->
+    <div class="hidden md:flex items-center gap-4 text-xs font-bold text-amber-800/70">
+      <span>空白鍵：開始 / 暫停</span>
+      <span>•</span>
+      <span>方向鍵 →：下一題</span>
+      <span>•</span>
+      <span>Enter / 點擊卡片：立即翻面</span>
+    </div>
+  </footer>
 
-                this.bindEvents();
-            }
+  <script>
+    /**
+     * 十十乘法表心算卡 - 核心邏輯
+     * -------------------------------------------------
+     * 1. 加權出題：2~9 x 2~9 約 88%，包含 1 或 10 的題目約 12%
+     * 2. 避免連續兩題完全相同
+     * 3. 3 秒倒數計時 + 3D 翻牌 + 1.8 秒答案顯示
+     * 4. Web Speech API (zh-TW) 僅朗讀數字，不唸「乘」、「等於」
+     */
 
-            bindEvents() {
-                this.dom.startPauseBtn.addEventListener('click', () => this.toggleStartPause());
-                this.dom.nextBtn.addEventListener('click', () => this.nextQuestion());
-                this.dom.stopBtn.addEventListener('click', () => this.stopPractice());
-                this.dom.replayAudioBtn.addEventListener('click', () => this.speakQuestion());
-                this.dom.replayAnswerAudioBtn.addEventListener('click', () => this.speakAnswer());
-                
-                this.dom.headerSpeedSelect.addEventListener('change', (e) => {
-                    this.speechRate = parseFloat(e.target.value);
-                });
+    // 遊戲參數設定
+    const THINK_DURATION_MS = 3000;   // 思考倒數 3 秒
+    const ANSWER_DURATION_MS = 2000;  // 答案顯示停留 2 秒（確保語音唸完乘積）
+    const CORE_WEIGHT = 0.88;         // 2~9 x 2~9 的出題機率 (88%)
 
-                this.dom.resetStatsBtn.addEventListener('click', () => {
-                    this.state.totalPracticed = 0;
-                    this.dom.questionCount.textContent = '0';
-                });
-            }
+    // 狀態變數
+    const state = {
+      status: 'IDLE', // 'IDLE' | 'THINKING' | 'ANSWER' | 'PAUSED'
+      pausedFrom: null, // 暫停前的狀態 ('THINKING' | 'ANSWER')
+      a: 0,
+      b: 0,
+      answer: 0,
+      lastKey: null,
+      count: 0,
+      soundEnabled: true,
+      remainingMs: THINK_DURATION_MS,
+      lastTimestamp: 0,
+      lastDisplayedSecond: 3,
+      rafId: null,
+      zhTwVoice: null
+    };
 
-            toggleStartPause() {
-                if (!this.state.isRunning) {
-                    this.startPractice();
-                } else {
-                    this.state.isPaused = !this.state.isPaused;
-                    this.updateStartPauseBtnUI();
-                    if (!this.state.isPaused && this.state.timerSeconds <= 0 && this.state.isFlipped) {
-                        this.nextQuestion();
-                    }
-                }
-            }
+    // DOM 元素參照
+    const els = {
+      flashcard: document.getElementById('flashcard'),
+      questionText: document.getElementById('question-text'),
+      answerEquation: document.getElementById('answer-equation'),
+      countdownBadge: document.getElementById('countdown-badge'),
+      progressBar: document.getElementById('progress-bar'),
+      counterValue: document.getElementById('counter-value'),
+      btnToggle: document.getElementById('btn-toggle'),
+      toggleIcon: document.getElementById('toggle-icon'),
+      toggleLabel: document.getElementById('toggle-label'),
+      btnNext: document.getElementById('btn-next'),
+      btnReplay: document.getElementById('btn-replay'),
+      btnReset: document.getElementById('btn-reset'),
+      btnSound: document.getElementById('btn-sound'),
+      soundIcon: document.getElementById('sound-icon'),
+      soundLabel: document.getElementById('sound-label'),
+      statusPill: document.getElementById('status-pill'),
+      statusDot: document.getElementById('status-dot'),
+      statusText: document.getElementById('status-text'),
+      nextHintBadge: document.getElementById('next-hint-badge')
+    };
 
-            startPractice() {
-                this.state.isRunning = true;
-                this.state.isPaused = false;
-                this.updateUIForRunningState();
-                this.nextQuestion();
-            }
+    // 建立題庫（分類為核心九九乘法與 1/10 倍數）
+    const coreQuestions = []; // 2~9 x 2~9 (64 題)
+    const edgeQuestions = []; // 包含 1 或 10 的題目 (36 題)
 
-            stopPractice() {
-                this.state.isRunning = false;
-                this.state.isPaused = false;
-                clearInterval(this.state.timerId);
-                clearTimeout(this.state.autoNextTimeoutId);
-                if (this.synth) this.synth.cancel();
-
-                this.flipCard(false);
-                setTimeout(() => {
-                    this.dom.questionText.textContent = "點擊開始";
-                    this.dom.timerCountdown.textContent = "5";
-                    this.dom.timerContainer.classList.add('opacity-30');
-                    this.updateCircleProgress(5, 5);
-                }, 300);
-
-                this.updateUIForStoppedState();
-            }
-
-            nextQuestion() {
-                if (!this.state.isRunning) return;
-
-                clearInterval(this.state.timerId);
-                clearTimeout(this.state.autoNextTimeoutId);
-                if (this.synth) this.synth.cancel();
-
-                const setupNext = () => {
-                    this.state.num1 = Math.floor(Math.random() * 10) + 1;
-                    this.state.num2 = Math.floor(Math.random() * 10) + 1;
-                    this.state.answer = this.state.num1 * this.state.num2;
-
-                    this.state.totalPracticed++;
-                    this.dom.questionCount.textContent = this.state.totalPracticed;
-
-                    this.dom.questionText.textContent = `${this.state.num1} × ${this.state.num2}`;
-                    this.dom.answerEquation.textContent = `${this.state.num1} × ${this.state.num2} =`;
-                    this.dom.answerText.textContent = this.state.answer;
-
-                    this.speakQuestion();
-                    this.startCountdown();
-                };
-
-                // 若目前卡片在背面，先轉回正面再變更題目文字，避免漏題
-                if (this.state.isFlipped) {
-                    this.flipCard(false);
-                    setTimeout(setupNext, 300);
-                } else {
-                    setupNext();
-                }
-            }
-
-            startCountdown() {
-                this.state.timerSeconds = 5;
-                this.dom.timerCountdown.textContent = "5";
-                this.dom.timerContainer.classList.remove('opacity-30');
-                this.updateCircleProgress(5, 5);
-
-                clearInterval(this.state.timerId);
-
-                this.state.timerId = setInterval(() => {
-                    if (this.state.isPaused) return;
-
-                    this.state.timerSeconds--;
-                    this.dom.timerCountdown.textContent = this.state.timerSeconds;
-                    this.updateCircleProgress(this.state.timerSeconds, 5);
-
-                    if (this.state.timerSeconds <= 0) {
-                        clearInterval(this.state.timerId);
-                        this.revealAnswer();
-                    }
-                }, 1000);
-            }
-
-            updateCircleProgress(current, total) {
-                const circumference = 2 * Math.PI * 42;
-                const offset = circumference - (current / total) * circumference;
-                this.dom.timerSvgCircle.style.strokeDashoffset = offset;
-            }
-
-            revealAnswer() {
-                this.flipCard(true);
-                this.speakAnswer();
-
-                this.state.autoNextTimeoutId = setTimeout(() => {
-                    if (this.state.isRunning && !this.state.isPaused) {
-                        this.nextQuestion();
-                    }
-                }, 3500);
-            }
-
-            flipCard(toBack) {
-                this.state.isFlipped = toBack;
-                if (toBack) {
-                    this.dom.flashcard.classList.add('rotate-y-180');
-                } else {
-                    this.dom.flashcard.classList.remove('rotate-y-180');
-                }
-            }
-
-            speakQuestion() {
-                if (!this.synth) return;
-                this.synth.cancel();
-                // 只朗讀數字，中間加頓點
-                const utterance = new SpeechSynthesisUtterance(`${this.state.num1}，${this.state.num2}`);
-                utterance.lang = 'zh-TW';
-                utterance.rate = this.speechRate;
-                this.synth.speak(utterance);
-            }
-
-            speakAnswer() {
-                if (!this.synth) return;
-                this.synth.cancel();
-                // 只朗讀答案數字
-                const utterance = new SpeechSynthesisUtterance(`${this.state.answer}`);
-                utterance.lang = 'zh-TW';
-                utterance.rate = this.speechRate;
-                this.synth.speak(utterance);
-            }
-
-            updateUIForRunningState() {
-                this.updateStartPauseBtnUI();
-                this.dom.nextBtn.disabled = false;
-                this.dom.stopBtn.disabled = false;
-            }
-
-            updateUIForStoppedState() {
-                this.dom.startPauseBtn.className = "w-full sm:flex-1 py-4 px-6 rounded-2xl bg-brand-green hover:bg-emerald-500 active:scale-95 text-white font-black text-xl shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-3";
-                this.dom.startPauseBtn.innerHTML = `<i class="fa-solid fa-play text-2xl"></i><span>開始練習</span>`;
-                
-                this.dom.nextBtn.disabled = true;
-                this.dom.stopBtn.disabled = true;
-            }
-
-            updateStartPauseBtnUI() {
-                if (this.state.isPaused) {
-                    this.dom.startPauseBtn.className = "w-full sm:flex-1 py-4 px-6 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-black text-xl shadow-lg shadow-amber-200 transition-all flex items-center justify-center gap-3";
-                    this.dom.startPauseBtn.innerHTML = `<i class="fa-solid fa-play text-2xl"></i><span>繼續練習</span>`;
-                } else {
-                    this.dom.startPauseBtn.className = "w-full sm:flex-1 py-4 px-6 rounded-2xl bg-slate-700 hover:bg-slate-800 active:scale-95 text-white font-black text-xl shadow-lg shadow-slate-300 transition-all flex items-center justify-center gap-3";
-                    this.dom.startPauseBtn.innerHTML = `<i class="fa-solid fa-pause text-2xl"></i><span>暫停練習</span>`;
-                }
-            }
+    for (let i = 1; i <= 10; i++) {
+      for (let j = 1; j <= 10; j++) {
+        if (i === 1 || i === 10 || j === 1 || j === 10) {
+          edgeQuestions.push([i, j]);
+        } else {
+          coreQuestions.push([i, j]);
         }
+      }
+    }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            window.app = new MultiplicationApp();
-        });
-    </script>
+    /**
+     * 數字轉國字讀法（支援 1～100，確保語音清晰且只唸數字）
+     */
+    function numToZh(n) {
+      const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+      if (n <= 0) return '零';
+      if (n < 10) return digits[n];
+      if (n === 10) return '十';
+      if (n < 20) return '十' + digits[n % 10];
+      if (n < 100) {
+        const tens = Math.floor(n / 10);
+        const ones = n % 10;
+        return digits[tens] + '十' + (ones > 0 ? digits[ones] : '');
+      }
+      if (n === 100) return '一百';
+      return String(n);
+    }
+
+    /**
+     * 初始化語音清單並優先挑選台灣中文 (zh-TW) 語音
+     */
+    function initVoices() {
+      if (!('speechSynthesis' in window)) return;
+
+      const pickVoice = () => {
+        try {
+          const voices = window.speechSynthesis.getVoices();
+          if (!voices || voices.length === 0) return;
+
+          state.zhTwVoice =
+            voices.find((v) => v.lang === 'zh-TW' || v.lang === 'zh_TW') ||
+            voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('zh-tw')) ||
+            voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('zh')) ||
+            null;
+        } catch (err) {
+          // 忽略語音 API 取得失敗的錯誤
+        }
+      };
+
+      pickVoice();
+      if (typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+        window.speechSynthesis.onvoiceschanged = pickVoice;
+      }
+    }
+
+    /**
+     * 朗讀題目（僅說出兩個數字，絕不唸「乘」、「等於」、「問號」）
+     */
+    function speakQuestionNumbers(a, b) {
+      if (!state.soundEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        // 使用中文逗號製造自然短停頓，例如「六，七」
+        const utterance = new SpeechSynthesisUtterance(`${numToZh(a)}，${numToZh(b)}`);
+        utterance.lang = 'zh-TW';
+        if (state.zhTwVoice) {
+          utterance.voice = state.zhTwVoice;
+        }
+        utterance.rate = 0.95; // 語速清晰適中，適合國小二年級
+        utterance.pitch = 1.05;
+        utterance.volume = 1;
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        // 忽略瀏覽器語音限制錯誤，確保遊戲流暢進行
+      }
+    }
+
+    /**
+     * 朗讀答案乘積（例如 42 唸作「四十二」）
+     */
+    function speakAnswerProduct(product) {
+      if (!state.soundEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(numToZh(product));
+        utterance.lang = 'zh-TW';
+        if (state.zhTwVoice) {
+          utterance.voice = state.zhTwVoice;
+        }
+        utterance.rate = 0.95;
+        utterance.pitch = 1.08;
+        utterance.volume = 1;
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        // 忽略瀏覽器語音限制錯誤，確保遊戲流暢進行
+      }
+    }
+
+    /**
+     * 停止語音朗讀
+     */
+    function cancelSpeech() {
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (err) {}
+      }
+    }
+
+    /**
+     * 簡易提示音效（使用 Web Audio API，無外部檔案）
+     */
+    let audioCtx = null;
+    function playChime(type) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'flip') {
+          // 翻牌叮咚聲
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.12); // G5
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now);
+          osc.stop(now + 0.28);
+        }
+      } catch (err) {}
+    }
+
+    /**
+     * 依權重隨機抽取一題，並避免連續重複
+     */
+    function pickRandomQuestion() {
+      let candidate;
+      let attempts = 0;
+
+      do {
+        const useCore = Math.random() < CORE_WEIGHT;
+        const pool = useCore ? coreQuestions : edgeQuestions;
+        candidate = pool[Math.floor(Math.random() * pool.length)];
+        attempts++;
+      } while (
+        attempts < 20 &&
+        `${candidate[0]}x${candidate[1]}` === state.lastKey
+      );
+
+      state.a = candidate[0];
+      state.b = candidate[1];
+      state.answer = state.a * state.b;
+      state.lastKey = `${state.a}x${state.b}`;
+    }
+
+    /**
+     * 更新狀態提示膠囊與按鈕文字
+     */
+    function updateUIControls() {
+      const { status } = state;
+
+      if (status === 'IDLE') {
+        els.toggleIcon.textContent = '▶';
+        els.toggleLabel.textContent = '開始練習';
+        setStatusPill('amber', '按下「開始練習」抽第一張卡');
+      } else if (status === 'THINKING') {
+        els.toggleIcon.textContent = '⏸';
+        els.toggleLabel.textContent = '暫停';
+        setStatusPill('orange', '正在倒數思考中...');
+      } else if (status === 'ANSWER') {
+        els.toggleIcon.textContent = '⏸';
+        els.toggleLabel.textContent = '暫停';
+        setStatusPill('emerald', '翻牌公布答案！');
+      } else if (status === 'PAUSED') {
+        els.toggleIcon.textContent = '▶';
+        els.toggleLabel.textContent = '繼續';
+        setStatusPill('slate', '已暫停（點擊繼續或下一題）');
+      }
+    }
+
+    function setStatusPill(color, text) {
+      els.statusText.textContent = text;
+      els.statusPill.className = 'inline-flex items-center gap-2 px-4 py-1 rounded-full font-bold text-xs sm:text-sm shadow-sm border-2 transition-colors duration-300';
+      els.statusDot.className = 'w-2.5 h-2.5 rounded-full';
+
+      if (color === 'orange') {
+        els.statusPill.classList.add('bg-orange-100', 'border-orange-300', 'text-orange-800');
+        els.statusDot.classList.add('bg-orange-500', 'animate-pulse');
+      } else if (color === 'emerald') {
+        els.statusPill.classList.add('bg-emerald-100', 'border-emerald-300', 'text-emerald-800');
+        els.statusDot.classList.add('bg-emerald-500');
+      } else if (color === 'slate') {
+        els.statusPill.classList.add('bg-slate-200', 'border-slate-300', 'text-slate-700');
+        els.statusDot.classList.add('bg-slate-500');
+      } else {
+        els.statusPill.classList.add('bg-amber-100', 'border-amber-300', 'text-amber-800');
+        els.statusDot.classList.add('bg-amber-500');
+      }
+    }
+
+    /**
+     * 更新倒數條與數字徽章
+     */
+    function renderCountdown() {
+      const ratio = Math.max(0, Math.min(1, state.remainingMs / THINK_DURATION_MS));
+      els.progressBar.style.width = `${ratio * 100}%`;
+
+      // 依剩餘時間變換進度條顏色（提醒即將翻牌）
+      const sec = Math.max(0, Math.ceil(state.remainingMs / 1000));
+      if (sec !== state.lastDisplayedSecond && sec > 0) {
+        state.lastDisplayedSecond = sec;
+        els.countdownBadge.textContent = sec;
+        els.countdownBadge.classList.remove('animate-tick');
+        void els.countdownBadge.offsetWidth; // 觸發重繪重播動畫
+        els.countdownBadge.classList.add('animate-tick');
+      }
+
+      if (sec <= 1) {
+        els.countdownBadge.classList.remove('bg-orange-500', 'bg-amber-500');
+        els.countdownBadge.classList.add('bg-rose-500');
+      } else if (sec === 2) {
+        els.countdownBadge.classList.remove('bg-orange-500', 'bg-rose-500');
+        els.countdownBadge.classList.add('bg-amber-500');
+      } else {
+        els.countdownBadge.classList.remove('bg-amber-500', 'bg-rose-500');
+        els.countdownBadge.classList.add('bg-orange-500');
+      }
+    }
+
+    /**
+     * 進入新的一題
+     */
+    function startNextQuestion() {
+      stopLoop();
+      cancelSpeech();
+
+      // 先翻回正面並清空背面答案（確保絕不提前曝光答案）
+      els.flashcard.classList.remove('is-flipped');
+      els.answerEquation.textContent = '';
+
+      // 抽題並更新計數器
+      pickRandomQuestion();
+      state.count += 1;
+      els.counterValue.textContent = state.count;
+
+      // 顯示題目
+      els.questionText.textContent = `${state.a} × ${state.b} = ?`;
+
+      // 重設 3 秒倒數
+      state.status = 'THINKING';
+      state.remainingMs = THINK_DURATION_MS;
+      state.lastDisplayedSecond = 3;
+      els.countdownBadge.textContent = '3';
+      renderCountdown();
+      updateUIControls();
+
+      // 語音朗讀數字（僅說出兩個數字）
+      speakQuestionNumbers(state.a, state.b);
+
+      // 啟動動畫迴圈
+      state.lastTimestamp = performance.now();
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    /**
+     * 翻牌顯示答案
+     */
+    function revealAnswer() {
+      state.status = 'ANSWER';
+      state.remainingMs = ANSWER_DURATION_MS;
+
+      // 填入答案並觸發 3D 翻牌
+      els.answerEquation.textContent = `${state.a} × ${state.b} = ${state.answer}`;
+      els.answerEquation.classList.remove('animate-answer');
+      void els.answerEquation.offsetWidth;
+      els.answerEquation.classList.add('animate-answer');
+
+      els.flashcard.classList.add('is-flipped');
+      els.progressBar.style.width = '0%';
+      els.countdownBadge.textContent = '0';
+      els.nextHintBadge.textContent = '準備下一題...';
+
+      playChime('flip');
+      speakAnswerProduct(state.answer);
+      updateUIControls();
+    }
+
+    /**
+     * 主計時迴圈
+     */
+    function tick(now) {
+      if (state.status !== 'THINKING' && state.status !== 'ANSWER') return;
+
+      const delta = now - state.lastTimestamp;
+      state.lastTimestamp = now;
+      state.remainingMs -= delta;
+
+      if (state.status === 'THINKING') {
+        renderCountdown();
+        if (state.remainingMs <= 0) {
+          revealAnswer();
+        }
+      } else if (state.status === 'ANSWER') {
+        if (state.remainingMs <= 0) {
+          startNextQuestion();
+          return;
+        }
+      }
+
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    function stopLoop() {
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+      }
+    }
+
+    /**
+     * 切換 開始 / 暫停 / 繼續
+     */
+    function handleToggle() {
+      if (state.status === 'IDLE') {
+        startNextQuestion();
+      } else if (state.status === 'THINKING' || state.status === 'ANSWER') {
+        state.pausedFrom = state.status;
+        state.status = 'PAUSED';
+        stopLoop();
+        cancelSpeech();
+        updateUIControls();
+      } else if (state.status === 'PAUSED') {
+        state.status = state.pausedFrom || 'THINKING';
+        state.lastTimestamp = performance.now();
+        updateUIControls();
+        state.rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    /**
+     * 點擊卡片互動：
+     * - 待機時：直接開始第一題
+     * - 思考中：立即翻牌看答案
+     * - 答案面：立即跳到下一題
+     * - 暫停中：立即翻面/切換狀態並保持暫停方便老師講解
+     */
+    function handleCardClick() {
+      if (state.status === 'IDLE') {
+        startNextQuestion();
+      } else if (state.status === 'THINKING') {
+        cancelSpeech();
+        revealAnswer();
+      } else if (state.status === 'ANSWER') {
+        startNextQuestion();
+      } else if (state.status === 'PAUSED') {
+        if (state.pausedFrom === 'THINKING') {
+          state.answerEquation.textContent = `${state.a} × ${state.b} = ${state.answer}`;
+          els.flashcard.classList.add('is-flipped');
+          state.pausedFrom = 'ANSWER';
+          state.remainingMs = ANSWER_DURATION_MS;
+          speakAnswerProduct(state.answer);
+        } else {
+          startNextQuestion();
+        }
+      }
+    }
+
+    /**
+     * 重聽目前卡片的語音（正面重聽題目數字，背面重聽乘積）
+     */
+    function handleReplaySpeech() {
+      if (state.status === 'IDLE') return;
+      if (state.status === 'THINKING' || (state.status === 'PAUSED' && state.pausedFrom === 'THINKING')) {
+        speakQuestionNumbers(state.a, state.b);
+      } else {
+        speakAnswerProduct(state.answer);
+      }
+    }
+
+    /**
+     * 重新開始（歸零題數）
+     */
+    function handleReset() {
+      stopLoop();
+      cancelSpeech();
+      state.status = 'IDLE';
+      state.pausedFrom = null;
+      state.count = 0;
+      state.lastKey = null;
+      state.remainingMs = THINK_DURATION_MS;
+      state.lastDisplayedSecond = 3;
+
+      els.counterValue.textContent = '0';
+      els.flashcard.classList.remove('is-flipped');
+      els.questionText.textContent = '準備好囉！';
+      els.answerEquation.textContent = '';
+      els.countdownBadge.textContent = '3';
+      els.countdownBadge.classList.remove('bg-amber-500', 'bg-rose-500');
+      els.countdownBadge.classList.add('bg-orange-500');
+      els.progressBar.style.width = '100%';
+      updateUIControls();
+    }
+
+    /**
+     * 切換語音開關
+     */
+    function handleToggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      if (state.soundEnabled) {
+        els.soundIcon.textContent = '🔊';
+        els.soundLabel.textContent = '語音開';
+        els.btnSound.classList.remove('bg-slate-400', 'border-slate-600', 'hover:bg-slate-300');
+        els.btnSound.classList.add('bg-sky-500', 'border-sky-700', 'hover:bg-sky-400');
+      } else {
+        cancelSpeech();
+        els.soundIcon.textContent = '🔇';
+        els.soundLabel.textContent = '語音關';
+        els.btnSound.classList.remove('bg-sky-500', 'border-sky-700', 'hover:bg-sky-400');
+        els.btnSound.classList.add('bg-slate-400', 'border-slate-600', 'hover:bg-slate-300');
+      }
+    }
+
+    // 綁定事件監聽
+    els.btnToggle.addEventListener('click', handleToggle);
+    els.btnNext.addEventListener('click', startNextQuestion);
+    els.btnReplay.addEventListener('click', handleReplaySpeech);
+    els.btnReset.addEventListener('click', handleReset);
+    els.btnSound.addEventListener('click', handleToggleSound);
+    els.flashcard.addEventListener('click', handleCardClick);
+
+    // 鍵盤快捷鍵支援
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handleToggle();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        startNextQuestion();
+      } else if (e.code === 'Enter') {
+        e.preventDefault();
+        handleCardClick();
+      }
+    });
+
+    // 初始化語音與畫面
+    initVoices();
+    updateUIControls();
+  </script>
 </body>
 </html>
